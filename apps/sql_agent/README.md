@@ -9,7 +9,7 @@ This project is part of the [Gen AI Series](https://github.com/lokesh9999b/Gen_A
 - **Natural-language task management:** ask to list, create, update, or delete tasks in the demo database.
 - **Streamlit chat interface:** interactive chat with conversation history and streamed responses.
 - **Database access through SQLAlchemy:** SQLite is configured by default; other supported SQLAlchemy databases can be configured with a suitable database driver.
-- **SQL guardrails:** restrict queries to configured tables, cap reads, block selected dangerous statements, and require explicit confirmation before supported writes.
+- **SQL guardrails:** the SQL is parsed (with `sqlglot`) and every table it touches, including joins, subqueries, `UNION` branches and write targets, must be on the allow-list. Reads are capped, dangerous statements are blocked, and supported writes need explicit confirmation.
 - **Demo database setup:** create the sample `tasks` table automatically on startup.
 
 > **Important:** The guardrails are application-level safeguards, not a substitute for database permissions or a security review. Start with the demo SQLite database. Do not connect this demo to sensitive or production data without reviewing the code, configuring least-privilege database credentials, and testing the guardrails for your use case.
@@ -119,7 +119,7 @@ The app has safe demo defaults; these optional variables can be added to `apps/.
 | `SQL_AGENT_MODEL` | `openai/gpt-oss-120b` | Groq model name. |
 | `SQL_AGENT_TABLES` | `tasks` | Comma-separated table allow-list. |
 | `SQL_AGENT_COLUMNS` | `id,title,description,status,created_at` | Columns used when formatting task results. |
-| `SQL_AGENT_READ_LIMIT` | `10` | Maximum number of rows for reads without an explicit limit. |
+| `SQL_AGENT_READ_LIMIT` | `10` | Maximum number of rows for reads. A missing `LIMIT` is added; a larger trailing `LIMIT` is lowered to this value. |
 | `SQL_AGENT_INIT_DEMO` | `1` | Set to `0` to skip creating the demo table. |
 | `SQL_AGENT_THREAD_ID` | `1` | Conversation thread identifier. |
 | `SQL_AGENT_TEMPERATURE` | `0.0` | Model temperature. |
@@ -170,7 +170,8 @@ apps/sql_agent/
 
 - This is a learning/demo application, not a production-ready database administration tool.
 - The default configuration is for a task table; changing the table allow-list does not automatically redesign the agent prompt or schema expectations. Review and adapt the agent before using a different schema.
-- Guardrails use application-level SQL checks and are not a complete SQL parser or a security boundary. Use a dedicated database account with only the permissions the app needs, and avoid granting schema or administrative privileges.
+- Guardrails parse the SQL with `sqlglot` and check each referenced table, but they are still application-level checks, not a security boundary. SQL that cannot be parsed is rejected. Dialect-specific syntax that `sqlglot` does not understand may be rejected too. Use a dedicated database account with only the permissions the app needs, and avoid granting schema or administrative privileges.
+- Schema-qualified names are accepted only for the default schema (`main`, `public`, `dbo`); system schemas, table-valued functions, `SELECT ... INTO`, SQL comments and a short list of file/command functions are blocked.
 - The SQLite demo data is local to your machine. The LangGraph conversation checkpoint uses in-memory storage and is not durable across app restarts.
 
 ## Related files
