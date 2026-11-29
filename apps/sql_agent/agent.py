@@ -88,7 +88,8 @@ def build_agent(db: SQLDatabase, config: SQLAgentConfig, state: dict,
     from langchain.agents import create_agent
 
     model = ChatGroq(model=config.model, temperature=config.temperature, streaming=True)
-    guard = Guardrails(allowed_tables=config.allowed_tables, read_limit=config.read_limit)
+    guard = Guardrails(allowed_tables=config.allowed_tables, read_limit=config.read_limit,
+                       dialect=getattr(db, "dialect", None))
     toolkit = SQLDatabaseToolkit(db=db, llm=model)
     tools = [wrap_query_tool(t, state, guard) if t.name == "sql_db_query" else t
              for t in toolkit.get_tools()]
